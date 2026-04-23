@@ -1,0 +1,87 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitives
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(data) { return isSignedIn() && data.userId == request.auth.uid; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // Pillar 2: Validation Blueprint (The "Anti-Update-Gap")
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'color', 'userId', 'createdAt'])
+        && data.keys().size() == 4
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 50
+        && data.color is string && data.color.matches('^#[0-9a-fA-F]{6}$')
+        && data.userId == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidTimeLog(data) {
+      return data.keys().hasAll(['taskId', 'durationSeconds', 'date', 'userId', 'createdAt'])
+        && data.keys().size() == 5
+        && data.taskId is string && data.taskId.size() <= 128
+        && data.durationSeconds is number
+        && data.durationSeconds >= 0
+        && data.date is string
+        && data.date.size() == 10
+        && data.userId == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidActiveSession(data) {
+      return data.keys().hasAll(['taskId', 'startTime', 'userId'])
+        && data.keys().size() == 3
+        && data.taskId is string && data.taskId.size() <= 128
+        && data.startTime == request.time
+        && data.userId == request.auth.uid;
+    }
+
+    function isValidUserSettings(data) {
+      return data.keys().hasAll(['dailyGoalSeconds', 'userId'])
+        && data.keys().size() == 2
+        && data.dailyGoalSeconds is number
+        && data.userId == request.auth.uid;
+    }
+
+    match /activeSessions/{userId} {
+      allow get, list, delete: if isSignedIn() && userId == request.auth.uid;
+      allow create, update: if isSignedIn() && userId == request.auth.uid && isValidActiveSession(incoming());
+    }
+
+    match /userSettings/{userId} {
+      allow get: if isSignedIn() && userId == request.auth.uid;
+      allow create, update: if isSignedIn() && userId == request.auth.uid && isValidUserSettings(incoming());
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isSignedIn() && isOwner(existing()) && isValidId(categoryId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(categoryId) && isValidCategory(incoming());
+      allow update: if isSignedIn() && isOwner(existing()) && isValidId(categoryId) && isValidCategory(incoming())
+                       && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color']);
+      allow delete: if isSignedIn() && isOwner(existing()) && isValidId(categoryId);
+    }
+
+    match /timeLogs/{logId} {
+      // Pillar 3: Path Variable Hardening
+      allow get: if isSignedIn() && isOwner(existing()) && isValidId(logId);
+      
+      // Pillar 8: Secure List Queries
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(logId) && isValidTimeLog(incoming());
+      
+      // Time logs are immutable in this design (for simplicity and data integrity), 
+      // but if we allowed updates, we'd use Pillar 4 (Tiered Identity Logic).
+      // Here we only allow deletion by owner.
+      allow delete: if isSignedIn() && isOwner(existing()) && isValidId(logId);
+    }
+  }
+}

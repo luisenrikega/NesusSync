@@ -1,0 +1,98 @@
+{
+  "entities": {
+    "Category": {
+      "title": "Category",
+      "description": "User-defined task categories.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the category"
+        },
+        "color": {
+          "type": "string",
+          "description": "The hex color code for the category"
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who owns this category"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        }
+      },
+      "required": ["name", "color", "userId", "createdAt"]
+    },
+    "ActiveSession": {
+      "title": "Active Session",
+      "description": "The currently running timer for a user.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "userId": { "type": "string" }
+      },
+      "required": ["taskId", "startTime", "userId"]
+    },
+    "UserSettings": {
+      "title": "User Settings",
+      "description": "Global settings for the user experience.",
+      "type": "object",
+      "properties": {
+        "dailyGoalSeconds": { "type": "number" },
+        "userId": { "type": "string" }
+      },
+      "required": ["dailyGoalSeconds", "userId"]
+    },
+    "TimeLog": {
+      "title": "Time Log",
+      "description": "Records a duration spent on a specific task.",
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "description": "The ID of the category"
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Duration spent on the task in seconds"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "The date the task was performed (YYYY-MM-DD)"
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who performed the task"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        }
+      },
+      "required": ["taskId", "durationSeconds", "date", "userId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/categories/{categoryId}": {
+      "schema": "Category",
+      "description": "User-defined task categories."
+    },
+    "/activeSessions/{userId}": {
+      "schema": "ActiveSession",
+      "description": "The currently running timer for a user."
+    },
+    "/userSettings/{userId}": {
+      "schema": "UserSettings",
+      "description": "User-specific settings like daily goals."
+    },
+    "/timeLogs/{logId}": {
+      "schema": "TimeLog",
+      "description": "Collection of all time logs recorded by users."
+    }
+  }
+}
